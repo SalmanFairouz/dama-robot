@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dama Robot — Live Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Deck look: dark charcoal, one Dama-gold accent. 3D stage on the left, demo panel on the right; on phones the stage sticks to the top. */
+:root{
+  --bg:#11161D; --panel:#161C24; --surface:#1A212B; --line:#2A333F; --fg:#EEF1F4; --body:#C4CCD5; --muted:#9AA6B3;
+  --gold:#E0A92E; --gold-ink:#1D1503; --gold-soft:#33290F; --ok:#4ADE80; --bad:#F87171; --cyan:#38BDF8;
+  --f-display:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--f-body);overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:100%}
+.stage{position:relative;min-width:0;background:var(--bg)}
+#c{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.hud{position:absolute;left:14px;right:14px;top:14px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.status{pointer-events:auto;flex:1 1 260px;max-width:620px;background:rgba(22,28,36,.92);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14.5px;color:var(--fg);backdrop-filter:blur(6px)}
+.status::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-right:10px;vertical-align:1px}
+.status.ok::before{background:var(--ok)}.status.bad::before{background:var(--bad)}.status.warn::before{background:#FBBF24}
+.pill{pointer-events:auto;flex:none;font:600 14px var(--f-body);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.pill:hover{border-color:var(--gold)}
+.pill[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.pill svg{width:16px;height:16px}
+.views{position:absolute;left:14px;bottom:14px;right:14px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.views button{flex:none;font:500 13.5px var(--f-body);background:rgba(22,28,36,.92);color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.views button:hover{border-color:var(--gold)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.tip{position:absolute;z-index:5;pointer-events:none;max-width:300px;background:rgba(22,28,36,.96);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:3px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.tip[hidden]{display:none}
+.tipx{pointer-events:auto;position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:16px;line-height:1;cursor:pointer;padding:0}
+.tipx:hover{border-color:var(--gold)}
+.tip b{font:700 16px var(--f-display);letter-spacing:.01em;color:var(--fg)}
+.tip span{font-size:13.5px;color:var(--body)}
+.tip em{font-style:normal;font-size:13px;color:var(--gold)}
+.panel{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;padding:22px 20px 32px;display:flex;flex-direction:column;gap:20px}
+.ph h1{font:700 30px/1.05 var(--f-display);margin:0;letter-spacing:.005em}
+.ph p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.ph .eyebrow{font:600 12px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:0 0 8px}
+section{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:16px}
+h2{font:600 12px var(--f-body);text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{font:600 14.5px var(--f-body);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--gold)}
+.btn.primary{background:var(--gold);color:var(--gold-ink);border-color:var(--gold);flex:1 1 100%;font-size:16px;padding:12px 14px}
+.btn:disabled{opacity:.45;cursor:default}
+.hint{margin:0;font-size:13.5px;color:var(--muted)}
+.hint b{color:var(--body);font-weight:600}
+ol.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+ol.steps li{display:flex;gap:12px;align-items:center;padding:6px 8px;border-radius:8px;font-size:14px;color:var(--muted);transition:background-color .25s,color .25s}
+ol.steps li i{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font:600 12px var(--f-body);font-style:normal;color:var(--muted)}
+ol.steps li.active{background:var(--gold-soft);color:var(--fg)}
+ol.steps li.active i{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+ol.steps li.done{color:var(--body)}
+ol.steps li.done i{border-color:var(--ok);color:var(--ok)}
+ol.steps li.skip{color:#5B6776}
+ol.steps li.skip i{border-style:dashed}
+dl.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:14px}
+dl.facts dt{color:var(--muted)} dl.facts dd{margin:0;text-align:end;color:var(--fg);font-weight:500}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{font:500 13.5px var(--f-body);color:var(--fg);background:transparent;border:0;border-radius:7px;padding:7px 6px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink)}
+.notes{font-size:12.5px;color:var(--muted);margin:0}
+/* camera panel */
+.cam{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,13,18,.62);backdrop-filter:blur(3px)}
+.cam[hidden]{display:none}
+.camcard{width:min(1180px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.camhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.camhead h3{margin:0;font:700 24px/1.1 var(--f-display)}
+.camhead p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.camgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.camgrid figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.camgrid canvas{width:100%;height:auto;aspect-ratio:4/3;border-radius:10px;background:#0b0f14;border:1px solid var(--line);display:block}
+.camgrid figcaption{font-size:13px;color:var(--muted)}
+.camgrid figcaption b{color:var(--fg);font-weight:600}
+.matrow{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+pre.mat{margin:0;font:500 13.5px/1.45 var(--f-mono);background:#0b0f14;border:1px solid var(--line);border-radius:10px;padding:10px 14px;color:#5B6776}
+pre.mat .r{color:var(--cyan)} pre.mat .p{color:var(--gold)}
+.matnote{flex:1 1 260px;font-size:13.5px;color:var(--body);margin:0}
+.matnote b{color:var(--fg)}
+.x{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:20px;line-height:1;cursor:pointer}
+@media (max-width:900px){
+  body{overflow:auto;height:auto}
+  .app{display:block;height:auto}
+  .stage{position:sticky;top:0;height:58vh;z-index:2;border-bottom:1px solid var(--line)}
+  .panel{border-left:0;overflow:visible}
+  .camgrid{grid-template-columns:1fr}
+  .cam{position:fixed}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="c" tabindex="0" aria-label="3D view of the Dama-playing robot: SO-101 arm, board, trays, webcam stand, Raspberry Pi and touchscreen"></canvas>
+    <div class="hud">
+      <div id="status" class="status" role="status">Loading the SO-101 model…</div>
+      <div style="display:flex;gap:8px;flex:none"><button id="infoBtn" class="pill" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span id="infoLbl">Part info: off</span></button><button id="camBtn" class="pill" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Camera view</button></div>
+    </div>
+    <div class="views" id="views">
+      <button type="button" data-v="overview">Overview</button><button type="button" data-v="player">Player’s seat</button><button type="button" data-v="top">Top</button><button type="button" data-v="arm">Arm close-up</button>
+    </div>
+    <div id="tip" class="tip" hidden><button id="tipX" class="tipx" type="button" aria-label="Close part info">×</button><b id="tipName" style="padding-right:28px"></b><span id="tipSpec"></span><em id="tipCost"></em></div>
+    <div id="cam" class="cam" hidden role="dialog" aria-modal="true" aria-labelledby="camTitle">
+      <div class="camcard">
+        <div class="camhead">
+          <div><h3 id="camTitle">What the robot sees</h3><p>The overhead webcam, and what OpenCV makes of it. Updates live as pieces move.</p></div>
+          <button id="camClose" class="x" type="button" aria-label="Close camera view">×</button>
+        </div>
+        <div class="camgrid">
+          <figure><canvas id="raw" width="640" height="480" aria-label="Simulated webcam image from 60 cm above the board"></canvas><figcaption><b>Webcam</b> · 1080p, straight down from about 60 cm</figcaption></figure>
+          <figure><canvas id="cv" width="640" height="480" aria-label="OpenCV result: corrected board with every piece detected"></canvas><figcaption><b>OpenCV</b> · board found, perspective corrected, 8 × 8 grid, pieces classified</figcaption></figure>
+        </div>
+        <div class="matrow">
+          <pre id="mat" class="mat" aria-label="Board state matrix"></pre>
+          <p class="matnote"><b>The board state the Dama engine receives.</b> 1 = robot piece, −1 = your piece, 2 and −2 = kings, 0 = empty. The camera reads it after every move, so the robot always plays from the real board. In this simulation the detection is drawn from the game state.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <header class="ph">
+      <p class="eyebrow">Team 1 · KCST · FYP</p>
+      <h1>Dama Robot · Live Demo</h1>
+      <p>An SO-101 arm that plays Dama on a real board: it sees, decides and moves.</p>
+    </header>
+
+    <section>
+      <h2>Play</h2>
+      <div class="btns">
+        <button id="play" class="btn primary" type="button">Play a turn</button>
+        <button id="newgame" class="btn" type="button">New game</button>
+        <button id="kingdemo" class="btn" type="button">King swap demo</button>
+      </div>
+      <p class="hint">Or play it yourself: <b>tap one of your gold pieces</b>, then a marked square. The robot answers on its own.</p>
+      <p class="hint">Turn on <b>Part info</b> (top right), then hover or tap any part to see what it is. Click the <b>webcam</b> to see through it.</p>
+    </section>
+
+    <section>
+      <h2>One turn, step by step</h2>
+      <ol class="steps" id="steps"></ol>
+    </section>
+
+    <section>
+      <h2>Game</h2>
+      <dl class="facts">
+        <dt>Turn</dt><dd id="fTurn">You</dd>
+        <dt>Pieces left</dt><dd id="fLeft">You 16 · Robot 16</dd>
+        <dt>Last move</dt><dd id="fLast">—</dd>
+        <dt>Engine</dt><dd>Minimax + alpha-beta, depth 4</dd>
+      </dl>
+    </section>
+
+    <section>
+      <h2>Arm speed</h2>
+      <div class="seg" id="speed"><button type="button" data-v="1" aria-pressed="true">Normal</button><button type="button" data-v="2" aria-pressed="false">Fast</button></div>
+    </section>
+
+    <section>
+      <p class="notes">Built from the official SO-101 design files. Board 28 cm with 3.5 cm squares, pieces at 0.52× of the real set, webcam 60 cm above the table, arm on a 6 cm pedestal 8 cm from the board. Dama rules: men move forward or sideways, captures are mandatory and the longest capture must be taken.</p>
+    </section>
+  </aside>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const statusEl = $('status');
+function setStatus(t, kind = '') { statusEl.textContent = t; statusEl.className = 'status ' + kind; }
+
+
+/* ---------- row-major 4x4 maths ---------- */
+function mul(a, b) { const o = new Array(16); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[r*4+c] = a[r*4]*b[c] + a[r*4+1]*b[4+c] + a[r*4+2]*b[8+c] + a[r*4+3]*b[12+c]; return o; }
+function rotAxis(ax, q) { let [x, y, z] = ax; const n = Math.hypot(x, y, z) || 1; x /= n; y /= n; z /= n; const c = Math.cos(q), s = Math.sin(q), C = 1 - c;
+  return [c+x*x*C, x*y*C-z*s, x*z*C+y*s, 0, y*x*C+z*s, c+y*y*C, y*z*C-x*s, 0, z*x*C-y*s, z*y*C+x*s, c+z*z*C, 0, 0, 0, 0, 1]; }
+const trans = (x, y, z) => [1,0,0,x, 0,1,0,y, 0,0,1,z, 0,0,0,1];
+const rotZ = a => { const c = Math.cos(a), s = Math.sin(a); return [c,-s,0,0, s,c,0,0, 0,0,1,0, 0,0,0,1]; };
+const scl = s => [s,0,0,0, 0,s,0,0, 0,0,s,0, 0,0,0,1];
+const apply = (M, p) => [M[0]*p[0]+M[1]*p[1]+M[2]*p[2]+M[3], M[4]*p[0]+M[5]*p[1]+M[6]*p[2]+M[7], M[8]*p[0]+M[9]*p[1]+M[10]*p[2]+M[11]];
+function invRigid(M) { const t = [M[3], M[7], M[11]];
+  return [M[0],M[4],M[8],-(M[0]*t[0]+M[4]*t[1]+M[8]*t[2]), M[1],M[5],M[9],-(M[1]*t[0]+M[5]*t[1]+M[9]*t[2]), M[2],M[6],M[10],-(M[2]*t[0]+M[6]*t[1]+M[10]*t[2]), 0,0,0,1]; }
+function solveLin(A, b) { const n = b.length; A = A.map(r => r.slice()); b = b.slice();
+  for (let i = 0; i < n; i++) { let p = i; for (let k = i+1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+    [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
+    for (let k = i+1; k < n; k++) { const f = A[k][i] / A[i][i]; for (let j = i; j < n; j++) A[k][j] -= f * A[i][j]; b[k] -= f * b[i]; } }
+  const x = new Array(n); for (let i = n-1; i >= 0; i--) { let s = b[i]; for (let j = i+1; j < n; j++) s -= A[i][j] * x[j]; x[i] = s / A[i][i]; } return x; }
+
+/* ---------- real-world dimensions (metres, full scale) ---------- */
+const FULL = { L: 0.43, matW: 0.51, matH: 0.48, D: 0.039, H: 0.030, cap: 0.0055, band: 0.009, cut: 0.008 };
+const PR = (() => { const R = FULL.D/2, a = R - FULL.cap;
+  const ell = b => { let s = 0, px = a, pz = 0; for (let k = 1; k <= 200; k++) { const t = k/200*Math.PI/2, x = a*Math.cos(t), z = b*Math.sin(t); s += Math.hypot(x-px, z-pz); px = x; pz = z; } return s; };
+  const hd = FULL.H - FULL.band; return { R, a, hd, H: FULL.band + hd, zc: R - FULL.cut, kTop: 2*R - FULL.cut }; })();
+function rprof(z) { if (z < 0 || z > PR.H) return -1; if (z <= FULL.band) return PR.R; const t = Math.asin(Math.min(1, (z - FULL.band)/PR.hd)); return FULL.cap + PR.a*Math.cos(t); }
+
+
+/* ---------- fixed layout from the report (Section 2.5) ---------- */
+const st = { scale: 0.65, pscale: 0.52, kf: 0.018, ks: 0.10, kr: 0, cf: 0.018, cs: -0.10, cr: 0, edge: 0, dist: 0.08, off: 0, ped: 0.06, mx: 3, my: 2, grip: 'diag', speed: 1 };
+const JN = ['shoulder_pan','shoulder_lift','elbow_flex','wrist_flex','wrist_roll','gripper'];
+const IKJ = JN.slice(0, 5);
+let q = { shoulder_pan: 0, shoulder_lift: -0.5, elbow_flex: 0.5, wrist_flex: 1.0, wrist_roll: 0, gripper: 0.3 };
+let busy = false, held = null, dirty = true;
+
+/* ---------- three.js setup (tuned for smooth frames) ---------- */
+const canvas = $('c'), stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x11161d);
+scene.fog = new THREE.Fog(0x11161d, 2.2, 4.2);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 20); camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.dampingFactor = 0.12;
+controls.minDistance = 0.15; controls.maxDistance = 2.6; controls.maxPolarAngle = Math.PI*0.495;
+controls.addEventListener('change', () => dirty = true);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6d5a45, 1.05));
+const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(0.45, -0.55, 1.1); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -0.7, right: 0.7, top: 0.7, bottom: -0.7, near: 0.2, far: 3.2 });
+sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.002; scene.add(sun);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 0.55); fill.position.set(-0.6, 0.6, 0.7); scene.add(fill);
+const table = new THREE.Mesh(new THREE.CircleGeometry(1.6, 64), new THREE.MeshStandardMaterial({ color: 0xa07a52, roughness: 0.82 }));
+table.receiveShadow = true; scene.add(table);
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/Math.max(1, h); camera.updateProjectionMatrix(); dirty = true; }
+new ResizeObserver(resize).observe(stage);
+
+
+/* ---------- arm model ---------- */
+setStatus('Loading the SO-101 model…');
+const spec = await (await fetch('arm.json')).json();
+const binTxt = await (await fetch('arm.b64.txt')).text();
+const bin = (() => { const t = binTxt; const b = atob(t.trim()); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; })();
+const joints = spec.joints.map(j => ({ ...j, T: j.T.flat() }));
+const children = {}; joints.forEach(j => (children[j.parent] ||= []).push(j));
+const LIM = Object.fromEntries(joints.filter(j => j.type === 'revolute').map(j => [j.name, [j.lo, j.hi]]));
+const JG = joints.find(j => j.name === 'gripper');
+const chain = []; (function find(link, path) { if (link === 'gripper_link') { chain.push(...path); return true; } for (const j of children[link] || []) if (find(j.child, [...path, j])) return true; return false; })('base_link', []);
+function fkAll(qv, B) { const out = {}; (function rec(link, M) { out[link] = M; for (const j of children[link] || []) rec(j.child, mul(mul(M, j.T), rotAxis(j.axis, j.type === 'revolute' ? (qv[j.name] || 0) : 0))); })('base_link', B); return out; }
+function fkG(qv, B) { let M = B; for (const j of chain) { M = mul(M, j.T); if (j.type === 'revolute') M = mul(M, rotAxis(j.axis, qv[j.name])); } return M; }
+const jawLocal = qg => mul(JG.T, rotAxis(JG.axis, qg));
+
+const matPrinted = new THREE.MeshStandardMaterial({ color: 0xf1efe9, roughness: 0.55, flatShading: true });
+const matServo = new THREE.MeshStandardMaterial({ color: 0x202329, roughness: 0.45, flatShading: true });
+const matJaw = new THREE.MeshStandardMaterial({ color: 0xf1efe9, roughness: 0.55, flatShading: true });
+const armRoot = new THREE.Group(); scene.add(armRoot);
+const linkGroups = {};
+for (const [link, parts] of Object.entries(spec.links)) {
+  const g = new THREE.Group(); g.matrixAutoUpdate = false;
+  for (const p of parts) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bin, p.pos[0], p.nv*3), 3));
+    geo.setIndex(new THREE.BufferAttribute(new Uint32Array(bin, p.idx[0], p.nf*3), 1));
+    const jaw = !p.servo && (link === 'gripper_link' || link.startsWith('moving_jaw'));
+    const m = new THREE.Mesh(geo, p.servo ? matServo : jaw ? matJaw : matPrinted); m.castShadow = true; m.receiveShadow = true; m.userData.info = 'arm'; g.add(m);
+  }
+  armRoot.add(g); linkGroups[link] = g;
+}
+const JAW = spec.jaw; const FACE = JAW.face_x, TIPZ = JAW.tip_z, GZ = -0.088;
+// jaw opening table: gap between fixed jaw face and moving jaw tip region
+const OPEN = []; for (let qg = LIM.gripper[0]; qg <= LIM.gripper[1]; qg += 0.01) {
+  const M = jawLocal(qg); let mn = Infinity; for (const p of JAW.moving) { const w = apply(M, p); if (w[2] < -0.07) mn = Math.min(mn, w[0]); }
+  OPEN.push([qg, mn - FACE]); }
+function openFor(w) { for (const [qg, g] of OPEN) if (g >= w) return qg; return LIM.gripper[1]; }
+const maxOpen = Math.max(...OPEN.map(o => isFinite(o[1]) ? o[1] : 0));
+// pan direction sign (so IK seeds start on the right side)
+const PANSIGN = (() => { const a = fkG({ ...q, shoulder_pan: 0.3 }, trans(0,0,0)), b = fkG({ ...q, shoulder_pan: -0.3 }, trans(0,0,0)); return a[7] > b[7] ? 1 : -1; })();
+const PANX = (() => { const f = fkAll(q, trans(0,0,0)); return f.shoulder_link[3]; })();
+
+/* ---------- pieces ---------- */
+function latheProfile() { const P = [], C = []; const v = (r, z, c) => { P.push(new THREE.Vector2(r, z)); C.push(c); };
+  v(0, 0, 'b'); v(PR.R, 0, 'b'); v(PR.R, FULL.band, 'b'); v(PR.R, FULL.band, 'd');
+  for (let k = 1; k <= 18; k++) { const t = k/18*Math.PI/2; v(FULL.cap + PR.a*Math.cos(t), FULL.band + PR.hd*Math.sin(t), 'd'); }
+  v(FULL.cap, PR.H, 'b'); v(0, PR.H, 'b'); return { P, C }; }
+function pieceGeo(dome, band, king) {
+  const { P, C } = latheProfile(); const seg = 44; const geo = new THREE.LatheGeometry(P, seg);
+  const cols = new Float32Array(geo.attributes.position.count*3); const cd = new THREE.Color(dome), cb = new THREE.Color(band);
+  for (let i = 0; i <= seg; i++) for (let j = 0; j < P.length; j++) { const c = C[j] === 'd' ? cd : cb; cols.set([c.r, c.g, c.b], (i*P.length + j)*3); }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  if (!king) geo.rotateX(Math.PI/2);
+  else { geo.translate(0, -PR.H/2, 0); geo.rotateZ(-Math.PI/2); geo.translate(0, 0, PR.zc);
+    const pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < 0) pos.setZ(i, 0); }
+  geo.computeVertexNormals(); return geo; }
+const BLACK = 0x121316, AMBER = 0xf0a514;
+const GEO = { robot: pieceGeo(BLACK, AMBER, false), player: pieceGeo(AMBER, BLACK, false), king: pieceGeo(BLACK, AMBER, true), pking: pieceGeo(AMBER, BLACK, true) };
+const pieceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.05 });
+// signed distance (metres, local unscaled) from point to piece surface, negative = inside
+function pieceSD(type, p) {
+  if (!isKingT(type)) { const hz = Math.hypot(p[0], p[1]); if (p[2] < 0) return 1;
+    if (p[2] <= PR.H) return hz - rprof(p[2]); return Math.hypot(Math.max(0, hz - FULL.cap), p[2] - PR.H); }
+  const xa = p[0] + PR.H/2, rr = Math.hypot(p[1], p[2] - PR.zc); if (p[2] < 0) return 1;
+  if (xa >= 0 && xa <= PR.H) return rr - rprof(xa);
+  return Math.hypot(xa < 0 ? -xa : xa - PR.H, Math.max(0, rr - PR.R)); }
+
+/* ---------- world (board, mat, trays) ---------- */
+let world = null, pieces = [], slots = [], hitMeshes = [], B = trans(0,0,0), F = [1,0], RT = [0,1], armYaw = 0, HOME = null, S = 0, L = 0;
+const ZB = 0.002, ZT = 0.006;
+const EDGE_N = [[0,-1],[0,1],[-1,0],[1,0]];
+function matTexture(s) {
+  const W = 1024, Hc = Math.round(W*FULL.matH/FULL.matW), cv = document.createElement('canvas'); cv.width = W; cv.height = Hc;
+  const g = cv.getContext('2d'); g.fillStyle = '#eee4cf'; g.fillRect(0, 0, W, Hc);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(120,100,70,${Math.random()*0.06})`; g.fillRect(Math.random()*W, Math.random()*Hc, 2, 2); }
+  const ppm = W/FULL.matW, x0 = st.mx/100*ppm, y0 = Hc - (st.my/100 + FULL.L)*ppm, sq = FULL.L/8*ppm;
+  g.strokeStyle = '#384656'; g.lineWidth = 3;
+  for (let k = 0; k <= 8; k++) { g.beginPath(); g.moveTo(x0 + k*sq, y0); g.lineTo(x0 + k*sq, y0 + 8*sq); g.stroke(); g.beginPath(); g.moveTo(x0, y0 + k*sq); g.lineTo(x0 + 8*sq, y0 + k*sq); g.stroke(); }
+  g.lineWidth = 6; g.strokeRect(x0 - 6, y0 - 6, 8*sq + 12, 8*sq + 12);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+
+function pieceMatrix(pc) { return mul(mul(trans(pc.x, pc.y, pc.z), rotZ(pc.yaw)), scl(st.pscale)); }
+function setPieceMesh(pc, M) { pc.mesh.matrix.set(...M); pc.mesh.matrixWorldNeedsUpdate = true; dirty = true; }
+function restPiece(pc, slot) { pc.slot = slot; slot.occ = pc; pc.x = slot.x; pc.y = slot.y; pc.z = slot.z; pc.yaw = isKingT(pc.type) ? slot.yaw : 0;
+  pc.M = pieceMatrix(pc); pc.inv = invRigid(mul(trans(pc.x, pc.y, pc.z), rotZ(pc.yaw))); setPieceMesh(pc, pc.M); }
+
+function buildWorld() {
+  if (world) { scene.remove(world); world.traverse(o => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); }); }
+  world = new THREE.Group(); scene.add(world); pieces = []; slots = []; hitMeshes = []; held = null;
+  const s = st.scale; L = FULL.L*s; S = L/8;
+  const [nx, ny] = EDGE_N[st.edge]; F = [-nx, -ny]; RT = [F[1], -F[0]]; armYaw = Math.atan2(F[1], F[0]);
+  const bx = nx*(L/2 + st.dist) + RT[0]*st.off, by = ny*(L/2 + st.dist) + RT[1]*st.off;
+  B = mul(trans(bx, by, st.ped), rotZ(armYaw));
+  // mat
+  const mw = FULL.matW*s, mh = FULL.matH*s, cx = -L/2 - st.mx/100*s + mw/2, cy = -L/2 - st.my/100*s + mh/2;
+  const side = new THREE.MeshStandardMaterial({ color: 0xd9ccb0, roughness: 0.9 });
+  const mat = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, ZB), [side, side, side, side, new THREE.MeshStandardMaterial({ map: matTexture(s), roughness: 0.92 }), side]);
+  mat.position.set(cx, cy, ZB/2); mat.userData.info = 'board'; mat.receiveShadow = true; world.add(mat);
+  // pedestal
+  if (st.ped > 0.001) { const pd = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, st.ped), new THREE.MeshStandardMaterial({ color: 0x48505d, roughness: 0.6 }));
+    pd.position.set(bx + F[0]*0.025, by + F[1]*0.025, st.ped/2); pd.rotation.z = armYaw; pd.castShadow = pd.receiveShadow = true; pd.userData.info = 'pedestal'; world.add(pd); }
+  // slots: squares
+  const files = 'abcdefgh';
+  const hitMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  function addSlot(sl, size) { const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), hitMat()); m.position.set(sl.x, sl.y, sl.z + 0.0007); m.rotation.z = sl.yaw;
+    m.userData.slot = sl; m.userData.info = sl.kind === 'sq' ? 'board' : sl.kind === 'king' ? 'kingTray' : 'capTray'; sl.hit = m; world.add(m); hitMeshes.push(m); slots.push(sl); }
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    const x = (i - 3.5)*S, y = (j - 3.5)*S;
+    const k = Math.round(((x*F[0] + y*F[1]) + L/2 - S/2)/S), f = Math.round(((x*RT[0] + y*RT[1]) + L/2 - S/2)/S);
+    addSlot({ kind: 'sq', yaw: armYaw, x, y, z: ZB, k, f, name: files[f] + (k + 1), occ: null }, S*0.96); }
+  // trays (king tray on the right of the arm, capture tray on the left)
+  const base = [bx, by];
+  function tray(label, f0, sOff, rotDeg, rows, cols, kind, spF, spS) {
+    const out = []; const side = sOff < 0 ? -1 : 1, s0 = Math.abs(sOff), rot = rotDeg*Math.PI/180, cr = Math.cos(rot), sr = Math.sin(rot);
+    const cxT = base[0] + F[0]*(f0 + spF*(rows-1)/2) + RT[0]*side*(s0 + spS*(cols-1)/2), cyT = base[1] + F[1]*(f0 + spF*(rows-1)/2) + RT[1]*side*(s0 + spS*(cols-1)/2);
+    const spin = (x, y) => { const dx = x - cxT, dy = y - cyT; return [cxT + cr*dx - sr*dy, cyT + sr*dx + cr*dy]; };
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(spF*rows + 0.012, spS*cols + 0.012, ZT), new THREE.MeshStandardMaterial({ color: kind === 'king' ? 0x7f8a99 : 0x9aa3ae, roughness: 0.55 }));
+    plate.position.set(cxT, cyT, ZT/2); plate.rotation.z = armYaw + rot; plate.receiveShadow = plate.castShadow = true; plate.userData.info = kind === 'king' ? 'kingTray' : 'capTray'; world.add(plate);
+    let n = 1;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const fo = f0 + r*spF, so = side*(s0 + c*spS);
+      const [x, y] = spin(base[0] + F[0]*fo + RT[0]*so, base[1] + F[1]*fo + RT[1]*so);
+      const cell = new THREE.Mesh(new THREE.PlaneGeometry(spF*0.92, spS*0.92), new THREE.MeshStandardMaterial({ color: kind === 'king' ? 0x6c7684 : 0x87909c, roughness: 0.6 }));
+      cell.position.set(x, y, ZT + 0.0003); cell.rotation.z = armYaw + rot; cell.receiveShadow = true; cell.userData.info = kind === 'king' ? 'kingTray' : 'capTray'; world.add(cell);
+      const sl = { kind, yaw: armYaw + rot, x, y, z: ZT, name: `${label} ${n++}`, occ: null }; addSlot(sl, Math.min(spF, spS)*0.92); out.push(sl); }
+    return out; }
+  const ps = st.pscale, D = FULL.D*ps, kingSlots = tray('King tray', st.kf, st.ks, st.kr, 2, 3, 'king', 1.25*PR.H*ps, 1.9*D), capSlots = tray('Capture tray', st.cf, st.cs, st.cr, 2, 4, 'cap', 1.6*D, 1.6*D);
+  // pieces
+  function addPiece(type, slot) { const m = new THREE.Mesh(GEO[type], pieceMat); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; world.add(m);
+    const pc = { type, mesh: m }; m.userData.piece = pc; m.userData.info = 'piece'; pieces.push(pc); restPiece(pc, slot); }
+  for (const sl of slots) if (sl.kind === 'sq') { if (sl.k === 1 || sl.k === 2) addPiece('robot', sl); else if (sl.k === 5 || sl.k === 6) addPiece('player', sl); }
+  for (let i = 0; i < 5; i++) addPiece('king', kingSlots[i]);
+  // home pose
+  const hp = [bx + F[0]*0.06, by + F[1]*0.06, st.ped + 0.24]; // parked over its own base, out of the webcam's view of the board
+  const hs = ikSolve(hp, [0, 0, GZ], RT, seedsFor(hp));
+  HOME = { ...hs.q, gripper: 0.25 }; q = { ...HOME };
+  applyQ();
+  sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(); dirty = true;
+}
+
+/* ---------- forward kinematics to the screen ---------- */
+let Gw = null;
+function applyQ() {
+  const Fk = fkAll(q, B);
+  for (const [link, g] of Object.entries(linkGroups)) { if (!Fk[link]) continue; g.matrix.set(...Fk[link]); g.matrixWorldNeedsUpdate = true; }
+  Gw = Fk.gripper_link;
+  if (held) setPieceMesh(held, mul(Gw, held.rel));
+  dirty = true; }
+
+/* ---------- inverse kinematics ---------- */
+function seedsFor(tgt, rolls = [0, Math.PI/2, -Math.PI/2]) {
+  const loc = apply(invRigid(B), tgt), pan = Math.atan2(loc[1], loc[0] - PANX)*PANSIGN, out = [];
+  for (const r of rolls) { out.push({ shoulder_pan: pan, shoulder_lift: -0.5, elbow_flex: 0.5, wrist_flex: 1.0, wrist_roll: r });
+    out.push({ shoulder_pan: pan, shoulder_lift: 0.3, elbow_flex: -0.2, wrist_flex: 1.3, wrist_roll: r }); }
+  return out; }
+function ikSolve(tgt, c, d, seeds, opt = {}) {
+  const r1 = ikCore(tgt, c, d, seeds, opt); if (r1.err <= 0.003 || opt.noRetry) return r1;
+  const r2 = ikCore(tgt, c, d, [r1.q, ...seeds], { wO: 0.004, wD: 0.002 }); return r2.err < r1.err ? r2 : r1; }
+function ikCore(tgt, c, d, seeds, opt = {}) {
+  const wO = opt.wO ?? 0.03, wD = opt.wD ?? 0.012, dp = [-d[1], d[0]];
+  const res = qv => { const G = fkG(qv, B), p = apply(G, c);
+    return [p[0]-tgt[0], p[1]-tgt[1], p[2]-tgt[2], wO*G[2], wO*G[6], wO*(G[10]-1), wD*(G[0]*dp[0] + G[4]*dp[1])]; };
+  let best = null;
+  for (const seed of seeds) {
+    const qv = { ...q, ...seed };
+    for (let it = 0; it < 90; it++) {
+      const r = res(qv), J = r.map(() => new Array(5).fill(0)), eps = 1e-5;
+      IKJ.forEach((n, i) => { const qq = { ...qv }; qq[n] += eps; const r2 = res(qq); for (let k = 0; k < r.length; k++) J[k][i] = (r2[k] - r[k])/eps; });
+      const A = [0,1,2,3,4].map(i => [0,1,2,3,4].map(j => { let s = 0; for (let k = 0; k < r.length; k++) s += J[k][i]*J[k][j]; return s + (i === j ? 2e-5 : 0); }));
+      const g = [0,1,2,3,4].map(i => { let s = 0; for (let k = 0; k < r.length; k++) s += J[k][i]*r[k]; return -s; });
+      const dq = solveLin(A, g); let nrm = 0;
+      IKJ.forEach((n, i) => { const step = Math.max(-0.4, Math.min(0.4, dq[i])); qv[n] = Math.max(LIM[n][0], Math.min(LIM[n][1], qv[n] + step)); nrm += step*step; });
+      if (nrm < 1e-12) break; }
+    const G = fkG(qv, B), p = apply(G, c), err = Math.hypot(p[0]-tgt[0], p[1]-tgt[1], p[2]-tgt[2]);
+    const tilt = Math.acos(Math.max(-1, Math.min(1, G[10])))*180/Math.PI;
+    const jawErr = Math.abs(G[0]*dp[0] + G[4]*dp[1]);
+    const score = (err > 0.003 ? 10 + err*100 : 0) + tilt*0.01 + jawErr*0.5 + err*10;
+    if (!best || score < best.score) best = { q: qv, err, tilt, jawErr, score };
+  }
+  return best; }
+
+/* ---------- jaws and collisions ---------- */
+function jawPoints(qv, G) { const pts = []; for (const p of JAW.fixed) pts.push(apply(G, p)); const M = mul(G, jawLocal(qv.gripper)); const mv = []; for (const p of JAW.moving) mv.push(apply(M, p)); return { fixed: pts, moving: mv }; }
+function sdTo(pc, w) { const l = apply(pc.inv, w); return pieceSD(pc.type, [l[0]/st.pscale, l[1]/st.pscale, l[2]/st.pscale])*st.pscale; }
+function nearPieces(G, ex) { const gx = G[3], gy = G[7]; return pieces.filter(pc => pc !== held && !ex.includes(pc) && Math.hypot(pc.x - gx, pc.y - gy) < 0.15); }
+function collide(qv, G, ex) {
+  const jp = jawPoints(qv, G), all = jp.fixed.concat(jp.moving), near = nearPieces(G, ex);
+  for (const w of all) { if (w[2] < 0.0012) return { what: 'the mat' };
+    for (const pc of near) if (sdTo(pc, w) < -0.0006) return { what: pc.slot ? pc.slot.name : 'a piece', pc }; }
+  return null; }
+function clearance(qv, G, ex) { const jp = jawPoints(qv, G), all = jp.fixed.concat(jp.moving), near = nearPieces(G, ex); let mn = Infinity;
+  for (const w of all) for (const pc of near) mn = Math.min(mn, sdTo(pc, w)); return mn; }
+function tintJaws(bad) { matJaw.color.set(bad ? 0xe2533c : 0xf1efe9); dirty = true; }
+
+/* ---------- motion ---------- */
+function animateTo(qt, check) {
+  const q0 = { ...q }; let maxd = 0; for (const n of JN) maxd = Math.max(maxd, Math.abs(qt[n] - q0[n]));
+  const dur = (220 + 900*maxd)/st.speed, t0 = performance.now();
+  return new Promise((res, rej) => { function step(now) { const u = Math.min(1, (now - t0)/dur), e = u*u*(3 - 2*u);
+    for (const n of JN) q[n] = q0[n] + (qt[n] - q0[n])*e; applyQ();
+    if (check) { const h = check(); if (h) { rej(h); return; } }
+    u < 1 ? requestAnimationFrame(step) : res(); } requestAnimationFrame(step); }); }
+const wait = ms => new Promise(r => setTimeout(r, ms/st.speed));
+function gripDir(pc, yaw) { const fy = [Math.cos(yaw), Math.sin(yaw)], ry = [fy[1], -fy[0]];
+  if (isKingT(pc.type) || st.grip === 'straight') return ry; const c = Math.SQRT1_2; return [c*(ry[0] + fy[0]), c*(ry[1] + fy[1])]; }
+function gripOffset() { return [FACE + PR.R*st.pscale + 0.0012, 0, GZ]; }
+const GRIP_ABOVE_TIP = GZ - TIPZ;
+function pieceTopH(type) { return (isKingT(type) ? PR.kTop : PR.H)*st.pscale; }
+function zAboveFor(z) { return z + Math.max(PR.H, PR.kTop)*st.pscale*2 + 0.035 + GRIP_ABOVE_TIP; }
+// Plans the full approach (above the cell, then 5 steps straight down). Used by the arm and by the reach map, so both always agree.
+function planPathRaw(x, y, zAbove, zGrip, d, c, n = 5) {
+  const up = ikSolve([x, y, zAbove], c, d, seedsFor([x, y, zAbove]));
+  if (up.err > 0.003) return { fail: 'above', err: up.err };
+  const steps = []; let seedQ = up.q;
+  for (let k = 1; k <= n; k++) { const z = zAbove + (zGrip - zAbove)*k/n;
+    const r = ikSolve([x, y, z], c, d, [seedQ, ...seedsFor([x, y, z], [seedQ.wrist_roll])]);
+    if (r.err > 0.003) return { fail: 'low', err: r.err, up };
+    steps.push(r); seedQ = r.q; }
+  return { up, steps, fin: steps[steps.length - 1] }; }
+function planError(plan, name, holding) {
+  if (plan.fail === 'above') return new Error(`${name} is out of reach: the gripper falls ${(plan.err*100).toFixed(1)} cm short.${holding ? ' Still holding the piece.' : ''}`);
+  return new Error(`The arm can't reach that low there: it misses by ${(plan.err*1000).toFixed(0)} mm.`); }
+async function descend(plan, gripQ, check) { for (const r of plan.steps) await animateTo({ ...r.q, gripper: gripQ }, check); return plan.fin; }
+
+async function pick(pc) {
+  const name = pc.slot.name, d = gripDir(pc, pc.slot.yaw), c = gripOffset(), w = 2*PR.R*st.pscale;
+  const qOpen = Math.min(LIM.gripper[1], openFor(w + 0.008) + 0.02);
+  const zGrip = pc.z + 0.003 + GRIP_ABOVE_TIP, zAbove = zAboveFor(pc.z);
+  const plan = planPath(pc.x, pc.y, zAbove, zGrip, d, c);
+  if (plan.fail) throw planError(plan, name, false); const up = plan.up;
+  tintJaws(false); setStatus(`Moving above ${name}…`);
+  await animateTo({ ...up.q, gripper: qOpen });
+  const qAbove = { ...q };
+  setStatus(`Lowering onto ${name}…`);
+  const chk = () => { const hit = collide(q, Gw, [pc]); if (hit) { tintJaws(true); return new Error(`The jaws hit ${hit.what} on the way down to ${name}.`); } return null; };
+  let fin;
+  try { fin = await descend(plan, qOpen, chk); }
+  catch (e) { await animateTo(qAbove); throw e; }
+  const clr = clearance(q, Gw, [pc]);
+  setStatus(`Closing the jaws on ${name}…`);
+  await new Promise((res, rej) => { function step() {
+    const nq = q.gripper - 0.012*st.speed; if (nq <= LIM.gripper[0]) { rej(new Error(`The jaws closed without touching the piece on ${name}.`)); return; }
+    q.gripper = nq; applyQ();
+    const M = mul(Gw, jawLocal(q.gripper)); let touch = false;
+    for (const p of JAW.moving) if (sdTo(pc, apply(M, p)) < 0) { touch = true; break; }
+    if (touch) { q.gripper += 0.012*st.speed; applyQ(); res(); return; }
+    const hit = collide(q, Gw, [pc]); if (hit) { tintJaws(true); rej(new Error(`The closing jaw hit ${hit.what}.`)); return; }
+    requestAnimationFrame(step); } requestAnimationFrame(step); }).catch(async e => { await animateTo(qAbove); throw e; });
+  held = pc; pc.rel = mul(invRigid(Gw), pc.M); pc.slot.occ = null; pc.gripQ = q.gripper; pc.gripRel = zGrip - pc.z; pc.slot = null;
+  await animateTo({ ...qAbove, gripper: q.gripper });
+}
+
+async function place(sl) {
+  const pc = held, d = gripDir(pc, sl.yaw), c = gripOffset();
+  const zGrip = sl.z + pc.gripRel, zAbove = zAboveFor(sl.z);
+  const plan = planPath(sl.x, sl.y, zAbove, zGrip, d, c);
+  if (plan.fail) throw planError(plan, sl.name, true); const up = plan.up;
+  tintJaws(false); setStatus(`Carrying to ${sl.name}…`);
+  await animateTo({ ...up.q, gripper: q.gripper });
+  const qAbove = { ...q };
+  const chk = () => { const hit = collide(q, Gw, []); if (hit) { tintJaws(true); return new Error(`The jaws hit ${hit.what} while lowering onto ${sl.name}. Still holding the piece.`); } return null; };
+  let fin;
+  try { fin = await descend(plan, q.gripper, chk); }
+  catch (e) { await animateTo(qAbove); throw e; }
+  const Mw = mul(Gw, pc.rel), errMM = Math.hypot(Mw[3] - sl.x, Mw[7] - sl.y)*1000;
+  const qOpen = Math.min(LIM.gripper[1], pc.gripQ + 0.25);
+  await animateTo({ ...q, gripper: qOpen });
+  held = null; restPiece(pc, sl);
+  await animateTo({ ...qAbove, gripper: qOpen });
+}
+
+
+/* ================= v2 additions ================= */
+function isKingT(t) { return t === 'king' || t === 'pking'; }
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+let camAnim = null;
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+function tween(ms, fn) { return new Promise(res => { const t0 = performance.now(), dur = ms/st.speed;
+  (function step(now) { const u = Math.min(1, (now - t0)/dur), e = u*u*(3 - 2*u); fn(e); dirty = true; u < 1 ? requestAnimationFrame(step) : res(); })(t0); }); }
+
+/* ---------- IK plans are cached and worked out ahead of time, so moves start instantly ---------- */
+const planCache = new Map();
+function planPath(x, y, zAbove, zGrip, d, c, n = 5) {
+  const key = [x, y, zAbove, zGrip, d[0], d[1], c[0], n].map(v => (+v).toFixed(4)).join(',');
+  let p = planCache.get(key); if (!p) { p = planPathRaw(x, y, zAbove, zGrip, d, c, n); planCache.set(key, p); } return p; }
+const warmQ = [];
+function queueWarm() { warmQ.length = 0; const c = gripOffset();
+  for (const sl of slots) { const zA = zAboveFor(sl.z), zG = sl.z + 0.003 + GRIP_ABOVE_TIP;
+    const types = sl.kind === 'king' ? ['king'] : sl.kind === 'cap' ? ['robot', 'king'] : (sl.k >= 6 ? ['robot', 'king'] : ['robot']);
+    for (const t of types) warmQ.push([sl.x, sl.y, zA, zG, gripDir({ type: t }, sl.yaw), c]); }
+  for (const sl of slots) if (sl.kind === 'sq' && sl.k < 6) { const zA = zAboveFor(sl.z), zG = sl.z + 0.003 + GRIP_ABOVE_TIP; warmQ.push([sl.x, sl.y, zA, zG, gripDir({ type: 'king' }, sl.yaw), c]); } }
+let pointerActive = false;
+(function idleWarm() { if (!busy && !pointerActive && !camAnim && warmQ.length) { const t = performance.now(); while (warmQ.length && performance.now() - t < 10) planPath(...warmQ.shift()); }
+  setTimeout(idleWarm, warmQ.length ? 40 : 400); })();
+
+async function run(fn) { if (busy) return; busy = true; setButtons(); clearMarkers(); tip.hidden = true;
+  try { await fn(); } catch (e) { console.error(e); setStatus(e.message || String(e), 'bad'); }
+  finally { busy = false; setButtons(); } }
+function setButtons() { for (const id of ['play', 'newgame', 'kingdemo']) $(id).disabled = busy; }
+
+/* ---------- hardware around the board ---------- */
+const INFO = {
+  arm: ['SO-101 robotic arm', 'Five joints and a gripper, driven by six Feetech STS3215 serial bus servos that report position, temperature and load.', 'About 90 KWD as an assembled kit'],
+  pi: ['Raspberry Pi 5 · 8 GB', 'The only computer in the system: OpenCV vision, the Dama engine and the arm control all run here.', 'About 45 KWD'],
+  screen: ['7-inch touchscreen', 'Raspberry Pi Touch Display 2: menu, live board, whose turn it is and illegal-move alerts.', 'About 25 KWD'],
+  webcam: ['USB webcam · 1080p', 'Looks straight down from about 60 cm and reads every square. Click it to see through it.', 'About 25 KWD'],
+  stand: ['3D-printed camera stand', 'A wide, heavy base and a short arm keep the webcam steady above the board.', 'Part of the 20 KWD printing order'],
+  adapter: ['Servo bus adapter', 'One USB cable from the Pi drives all six servos on a shared bus.', 'Included with the arm kit'],
+  psu12: ['12 V · 5 A supply', 'Powers the arm’s servos, separate from the Raspberry Pi.', 'Included with the arm kit'],
+  psu5: ['5 V · 27 W USB-C supply', 'The official Raspberry Pi power supply.', 'About 5 KWD'],
+  kingTray: ['King tray', 'Spare kings. A Dama king is a piece lying on its side, flattened so it cannot roll.', '3D-printed'],
+  capTray: ['Capture tray', 'The arm drops every piece it captures here.', '3D-printed'],
+  board: ['Dama board · 28 cm', 'A cloth mat made by a tailor, with 3.5 cm squares.', 'About 8 KWD'],
+  piece: ['Dama pieces', 'Wooden, 0.52× the real set (about 2 cm wide), copied by a carpenter from a 3D-printed sample.', 'About 20 KWD for 32 pieces and 5 kings'],
+  pedestal: ['Arm pedestal', '6 cm high and 8 cm from the board edge, so the arm reaches all 64 squares.', ''],
+  cable: ['Cables', 'Run behind the arm and along the stand, so the arm can’t catch them.', 'Part of the 10 KWD for cables and parts'],
+  hand: ['The player’s hand', 'You move your pieces by hand, exactly as in a normal game. The robot waits until the hand has left the board.', '']
+};
+const hw = new THREE.Group(); scene.add(hw);
+const hoverables = [];
+function addHW(mesh, info, cast = true) { mesh.castShadow = cast; mesh.receiveShadow = true; mesh.userData.info = info; hw.add(mesh); hoverables.push(mesh); return mesh; }
+const M = (color, rough = 0.6, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+function box(w, d, h, mat, x, y, z, info) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), mat); m.position.set(x, y, z); return addHW(m, info); }
+function cyl(r, h, mat, x, y, z, info, seg = 24) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat); m.rotation.x = Math.PI/2; m.position.set(x, y, z); return addHW(m, info); }
+const WEB = { x: 0, y: -0.045, z: 0.60 };
+let webcamMeshes = [];
+function buildHardware() {
+  const standM = M(0x2a3442, 0.55), darkM = M(0x1b1f24, 0.5), redM = M(0xc8102e, 0.45), whiteM = M(0xeef0f2, 0.5), blueM = M(0x2f6fd6, 0.45), greenM = M(0x1f6f3a, 0.6);
+  // camera stand: heavy base, pole, short horizontal arm, webcam looking straight down
+  const sx = -0.30, sy = WEB.y;
+  box(0.17, 0.17, 0.016, standM, sx, sy, 0.008, 'stand');
+  cyl(0.014, 0.66, standM, sx, sy, 0.016 + 0.33, 'stand', 20);
+  box(Math.abs(sx) + 0.03, 0.026, 0.026, standM, sx/2 - 0.0, sy, 0.665, 'stand');
+  const cam1 = box(0.095, 0.032, 0.03, darkM, WEB.x, WEB.y, WEB.z + 0.03, 'webcam');
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.006, 24), M(0x0b0d10, 0.2, 0.3)); lens.rotation.x = Math.PI/2; lens.position.set(WEB.x, WEB.y, WEB.z + 0.012); addHW(lens, 'webcam');
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.002, 8, 24), M(0x6b7380, 0.3, 0.6)); ring.position.set(WEB.x, WEB.y, WEB.z + 0.009); addHW(ring, 'webcam');
+  webcamMeshes = [cam1, lens, ring];
+  // Raspberry Pi 5 in its case, with the fan on top
+  box(0.094, 0.063, 0.028, redM, 0.25, -0.07, 0.014, 'pi');
+  box(0.094, 0.063, 0.004, whiteM, 0.25, -0.07, 0.030, 'pi');
+  const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.003, 24), darkM); fan.rotation.x = Math.PI/2; fan.position.set(0.25, -0.07, 0.0335); addHW(fan, 'pi');
+  // power supplies and the servo bus adapter
+  box(0.06, 0.048, 0.03, whiteM, 0.39, -0.13, 0.015, 'psu5');
+  box(0.11, 0.05, 0.035, darkM, 0.22, -0.33, 0.0175, 'psu12');
+  box(0.042, 0.026, 0.012, blueM, 0.09, -0.30, 0.006, 'adapter');
+  box(0.03, 0.018, 0.0016, greenM, 0.09, -0.30, 0.0128, 'adapter');
+  // 7-inch touchscreen on a small stand, turned towards the player
+  const sg = new THREE.Group(); sg.position.set(0.27, 0.17, 0.0); sg.rotation.z = Math.atan2(0.27, 0.45); hw.add(sg);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.01), darkM); foot.position.set(0, -0.01, 0.005); sg.add(foot); addHWchild(foot, 'screen');
+  const tilt = new THREE.Group(); tilt.position.set(0, 0, 0.075); tilt.rotation.x = -70*Math.PI/180; sg.add(tilt);
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.194, 0.11, 0.012), darkM); tilt.add(bezel); addHWchild(bezel, 'screen');
+  const sgeo = new THREE.PlaneGeometry(0.172, 0.0966); sgeo.rotateZ(Math.PI);
+  const disp = new THREE.Mesh(sgeo, new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false })); disp.position.z = 0.0062; tilt.add(disp); addHWchild(disp, 'screen');
+  // cables
+  const cabM = M(0x1b1f24, 0.7);
+  const tube = (pts, r = 0.0026) => { const curve = new THREE.CatmullRomCurve3(pts.map(p => V3(...p))); const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, r, 6), cabM); addHW(m, 'cable', false); };
+  tube([[0.04, WEB.y, WEB.z + 0.03], [-0.10, WEB.y + 0.016, 0.66], [sx + 0.02, sy + 0.016, 0.64], [sx + 0.016, sy + 0.016, 0.3], [sx + 0.02, sy + 0.02, 0.006], [-0.2, -0.36, 0.004], [0.12, -0.38, 0.004], [0.21, -0.1, 0.012]]);
+  tube([[0.27, -0.04, 0.014], [0.29, 0.06, 0.004], [0.28, 0.15, 0.03], [0.27, 0.165, 0.06]], 0.0035);
+  tube([[0.22, -0.095, 0.012], [0.16, -0.22, 0.004], [0.11, -0.29, 0.006]]);
+  tube([[0.07, -0.30, 0.006], [0.035, -0.29, 0.02], [0.02, -0.27, 0.05]]);
+  tube([[0.165, -0.33, 0.015], [0.13, -0.32, 0.005], [0.11, -0.305, 0.006]]);
+  tube([[0.36, -0.13, 0.012], [0.32, -0.10, 0.004], [0.297, -0.075, 0.012]]);
+}
+function addHWchild(m, info) { m.castShadow = true; m.receiveShadow = true; m.userData.info = info; hoverables.push(m); }
+
+/* ---------- the player's hand ---------- */
+const hand = new THREE.Group(); hand.visible = false; scene.add(hand); const handParts = [];
+(function buildHand() { const skin = new THREE.MeshStandardMaterial({ color: 0xc58d68, roughness: 0.65 }); const sleeve = M(0x2d3a4d, 0.8);
+  const part = (geo, x, y, z, rx = 0, ry = 0, rz = 0, mat = skin) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; m.userData.info = 'hand'; hand.add(m); handParts.push(m); return m; };
+  part(new THREE.BoxGeometry(0.07, 0.08, 0.024), 0, 0.075, 0.052, 0.35);
+  part(new THREE.CapsuleGeometry(0.0075, 0.04, 4, 8), -0.008, 0.022, 0.03, 0.9);
+  part(new THREE.CapsuleGeometry(0.0085, 0.028, 4, 8), 0.016, 0.03, 0.025, 0.7, 0, 0.7);
+  for (const [x, l] of [[-0.022, 0.03], [-0.034, 0.026]]) part(new THREE.CapsuleGeometry(0.0075, l, 4, 8), x + 0.012, 0.04, 0.045, 1.5);
+  part(new THREE.CapsuleGeometry(0.0075, 0.026, 4, 8), 0.03, 0.05, 0.05, 1.5);
+  part(new THREE.CapsuleGeometry(0.02, 0.09, 4, 12), 0, 0.165, 0.11, 0.61);
+  part(new THREE.CylinderGeometry(0.025, 0.025, 0.05, 14), 0, 0.235, 0.16, 0.61, 0, 0, sleeve);
+})();
+const HAND_REST = V3(0.04, 0.46, 0.2);
+function handOverBoard() { return hand.visible && Math.abs(hand.position.x) < L/2 + 0.03 && hand.position.y < L/2 + 0.05 && hand.position.y > -L/2 - 0.03; }
+
+/* ---------- the touchscreen's own picture ---------- */
+const scr = document.createElement('canvas'); scr.width = 640; scr.height = 360; const sc = scr.getContext('2d');
+const scrTex = new THREE.CanvasTexture(scr); scrTex.colorSpace = THREE.SRGBColorSpace; scrTex.anisotropy = 4;
+let scrMsg = 'Your turn';
+function drawScreen() {
+  const g = sc; g.fillStyle = '#0f141a'; g.fillRect(0, 0, 640, 360);
+  g.fillStyle = '#1a212b'; g.fillRect(0, 0, 640, 44); g.fillStyle = '#E0A92E'; g.font = '700 22px Barlow, Arial'; g.fillText('DAMA', 18, 30);
+  g.fillStyle = '#9AA6B3'; g.font = '500 16px Barlow, Arial'; g.fillText('Level: Medium', 92, 29);
+  const bx = 18, by = 58, s = 35; g.fillStyle = '#e8dcc0'; g.fillRect(bx, by, 8*s, 8*s); g.strokeStyle = '#7d6a45'; g.lineWidth = 1.5;
+  for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(bx + i*s, by); g.lineTo(bx + i*s, by + 8*s); g.stroke(); g.beginPath(); g.moveTo(bx, by + i*s); g.lineTo(bx + 8*s, by + i*s); g.stroke(); }
+  if (G.cells) for (let k = 0; k < 8; k++) for (let f = 0; f < 8; f++) { const pc = G.cells[k][f]; if (!pc) continue; const cx = bx + f*s + s/2, cy = by + k*s + s/2;
+    g.beginPath(); g.arc(cx, cy, 13, 0, Math.PI*2); g.fillStyle = pc.side === 'R' ? '#1d2430' : '#E0A92E'; g.fill(); g.lineWidth = 3; g.strokeStyle = pc.side === 'R' ? '#E0A92E' : '#1d2430'; g.stroke();
+    if (isKingT(pc.type)) { g.fillStyle = pc.side === 'R' ? '#E0A92E' : '#1d2430'; g.font = '700 14px Barlow, Arial'; g.textAlign = 'center'; g.fillText('K', cx, cy + 5); g.textAlign = 'left'; } }
+  const yourTurn = G.turn === 'P' && !G.over;
+  g.fillStyle = G.over ? '#4ADE80' : yourTurn ? '#E0A92E' : '#38BDF8'; roundRect(g, 330, 62, 292, 64, 12); g.fill();
+  g.fillStyle = '#11161d'; g.font = '700 30px "Barlow Semi Condensed", Arial'; g.fillText(G.over ? G.over : yourTurn ? 'Your turn' : 'Robot’s move', 348, 104);
+  g.fillStyle = '#EEF1F4'; g.font = '500 19px Barlow, Arial'; wrapText(g, scrMsg, 334, 160, 286, 25);
+  const nP = countSide('P'), nR = countSide('R');
+  g.fillStyle = '#9AA6B3'; g.font = '500 17px Barlow, Arial'; g.fillText(`You ${nP}  ·  Robot ${nR}`, 334, 250);
+  const btn = (x, w, label, col, ink) => { g.fillStyle = col; roundRect(g, x, 290, w, 46, 10); g.fill(); g.fillStyle = ink; g.font = '600 17px Barlow, Arial'; g.textAlign = 'center'; g.fillText(label, x + w/2, 319); g.textAlign = 'left'; };
+  btn(330, 96, 'New game', '#1a212b', '#EEF1F4'); btn(432, 80, 'Undo', '#1a212b', '#5B6776'); btn(518, 104, 'STOP', '#b91c1c', '#ffffff');
+  scrTex.needsUpdate = true; dirty = true; }
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function wrapText(g, t, x, y, w, lh) { const words = t.split(' '); let line = ''; for (const wd of words) { const tl = line ? line + ' ' + wd : wd; if (g.measureText(tl).width > w && line) { g.fillText(line, x, y); y += lh; line = wd; } else line = tl; } if (line) g.fillText(line, x, y); }
+function screenSay(m) { scrMsg = m; drawScreen(); }
+
+/* ---------- webcam view and the OpenCV view ---------- */
+const CW = 640, CH = 480;
+const webCam = new THREE.PerspectiveCamera(42, CW/CH, 0.05, 2); webCam.position.set(WEB.x, WEB.y, WEB.z); webCam.up.set(0, -1, 0); webCam.lookAt(WEB.x, WEB.y, 0);
+const rt = new THREE.WebGLRenderTarget(CW, CH, { samples: 0 }); const rtBuf = new Uint8Array(CW*CH*4);
+const LUT = new Uint8Array(256); for (let i = 0; i < 256; i++) { const c = i/255; LUT[i] = Math.round(255*(c <= 0.0031308 ? 12.92*c : 1.055*Math.pow(c, 1/2.4) - 0.055)); }
+const rawCtx = $('raw').getContext('2d'), cvCtx = $('cv').getContext('2d'); const rawImg = rawCtx.createImageData(CW, CH);
+let camOpen = false, lastCam = 0;
+const vision = { mode: 'idle', t0: 0 };
+function renderWebcam() {
+  for (const m of webcamMeshes) m.visible = false;
+  renderer.setRenderTarget(rt); renderer.render(scene, webCam); renderer.readRenderTargetPixels(rt, 0, 0, CW, CH, rtBuf); renderer.setRenderTarget(null);
+  for (const m of webcamMeshes) m.visible = true;
+  const d = rawImg.data;
+  for (let y = 0; y < CH; y++) { const src = (CH - 1 - y)*CW*4, dst = y*CW*4; for (let x = 0; x < CW*4; x += 4) { d[dst + x] = LUT[rtBuf[src + x]]; d[dst + x + 1] = LUT[rtBuf[src + x + 1]]; d[dst + x + 2] = LUT[rtBuf[src + x + 2]]; d[dst + x + 3] = 255; } }
+  rawCtx.putImageData(rawImg, 0, 0);
+  rawCtx.fillStyle = 'rgba(0,0,0,.55)'; rawCtx.fillRect(0, CH - 30, 210, 30); rawCtx.fillStyle = '#fff'; rawCtx.font = '500 14px "IBM Plex Mono", monospace'; rawCtx.fillText('● REC  1920×1080  30 fps', 10, CH - 10); }
+function drawCv(now) {
+  const g = cvCtx; g.fillStyle = '#0b0f14'; g.fillRect(0, 0, CW, CH);
+  const bx = 24, by = 52, s = 50, N = 8*s;
+  g.fillStyle = '#9AA6B3'; g.font = '500 14px "IBM Plex Mono", monospace'; g.fillText('warpPerspective → 400×400 px · 8×8 grid', bx, 32);
+  g.fillStyle = '#e8dcc0'; g.fillRect(bx, by, N, N); g.strokeStyle = '#7d6a45'; g.lineWidth = 1.5;
+  for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(bx + i*s, by); g.lineTo(bx + i*s, by + N); g.stroke(); g.beginPath(); g.moveTo(bx, by + i*s); g.lineTo(bx + N, by + i*s); g.stroke(); }
+  g.fillStyle = '#4ADE80'; for (const [x, y] of [[bx, by], [bx + N, by], [bx, by + N], [bx + N, by + N]]) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI*2); g.fill(); }
+  let nR = 0, nP = 0, kR = 0, kP = 0;
+  if (G.cells) for (let k = 0; k < 8; k++) for (let f = 0; f < 8; f++) { const pc = G.cells[k][f]; if (!pc || pc === carrying) continue;
+    const cx = bx + f*s + s/2, cy = by + k*s + s/2, R = pc.side === 'R', K = isKingT(pc.type);
+    R ? (nR++, K && kR++) : (nP++, K && kP++);
+    g.beginPath(); g.arc(cx, cy, 15, 0, Math.PI*2); g.fillStyle = R ? '#1d2430' : '#E0A92E'; g.fill();
+    const col = R ? '#38BDF8' : '#4ADE80'; g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(cx - 21, cy - 21, 42, 42);
+    const lab = (R ? 'R' : 'P') + (K ? 'K' : ''); g.fillStyle = col; g.fillRect(cx - 21, cy - 21, K ? 22 : 14, 14); g.fillStyle = '#0b0f14'; g.font = '700 11px "IBM Plex Mono", monospace'; g.fillText(lab, cx - 19, cy - 10); }
+  const handIn = handOverBoard();
+  if (handIn) { g.fillStyle = 'rgba(248,113,113,.28)'; g.fillRect(bx, by + N*0.45, N, N*0.55); g.strokeStyle = '#F87171'; g.lineWidth = 3; g.strokeRect(bx + 2, by + N*0.45, N - 4, N*0.55 - 2);
+    banner(g, bx, by + N - 40, N, 'HAND DETECTED · WAITING', '#F87171'); }
+  else if (vision.mode === 'hand') banner(g, bx, by + N - 40, N, 'Hand gone · board still for 2 s', '#4ADE80');
+  if (vision.mode === 'read') { const u = ((now - vision.t0)/900) % 1; g.fillStyle = 'rgba(56,189,248,.25)'; g.fillRect(bx, by + u*N - 10, N, 20); g.fillStyle = '#38BDF8'; g.fillRect(bx, by + u*N, N, 2); banner(g, bx, by + 8, N, 'Reading 64 squares…', '#38BDF8'); }
+  if (vision.mode === 'verify') banner(g, bx, by + 8, N, 'Board matches the expected position ✓', '#4ADE80');
+  const x0 = 448; g.font = '600 15px Barlow, Arial'; g.fillStyle = '#EEF1F4'; g.fillText('Detections', x0, 72);
+  const rows = [['#38BDF8', `Robot pieces  ${nR}`], ['#38BDF8', `Robot kings   ${kR}`], ['#4ADE80', `Your pieces   ${nP}`], ['#4ADE80', `Your kings    ${kP}`]];
+  g.font = '500 14px "IBM Plex Mono", monospace'; rows.forEach(([c, t], i) => { g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(x0, 92 + i*30, 14, 14); g.fillStyle = '#C4CCD5'; g.fillText(t, x0 + 24, 104 + i*30); });
+  g.fillStyle = '#9AA6B3'; g.font = '500 13px Barlow, Arial'; ['Corners found: 4/4', handIn ? 'Hand: yes' : 'Hand: no', `Turn: ${G.over ? 'game over' : G.turn === 'P' ? 'player' : 'robot'}`].forEach((t, i) => g.fillText(t, x0, 240 + i*22));
+  $('mat').innerHTML = matrixHTML(); }
+function banner(g, x, y, w, t, col) { g.fillStyle = 'rgba(11,15,20,.82)'; g.fillRect(x + 8, y, w - 16, 30); g.fillStyle = col; g.font = '600 15px Barlow, Arial'; g.textAlign = 'center'; g.fillText(t, x + w/2, y + 20); g.textAlign = 'left'; }
+function matrixHTML() { if (!G.cells) return ''; const rows = []; for (let k = 0; k < 8; k++) { const r = []; for (let f = 0; f < 8; f++) { const pc = G.cells[k][f];
+  if (!pc || pc === carrying) r.push(' 0'); else { const v = (pc.side === 'R' ? 1 : -1)*(isKingT(pc.type) ? 2 : 1); r.push(`<span class="${v > 0 ? 'r' : 'p'}">${v > 0 ? ' ' + v : v}</span>`); } } rows.push(r.join(' ')); } return rows.join('\n'); }
+function openCam() { camOpen = true; $('cam').hidden = false; renderWebcam(); drawCv(performance.now()); $('camClose').focus(); }
+function closeCam() { camOpen = false; $('cam').hidden = true; }
+$('camBtn').addEventListener('click', openCam); $('camClose').addEventListener('click', closeCam);
+$('cam').addEventListener('click', e => { if (e.target === $('cam')) closeCam(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && camOpen) closeCam(); });
+
+/* ---------- Dama rules and the engine (minimax with alpha-beta) ---------- */
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const inB = (k, f) => k >= 0 && k < 8 && f >= 0 && f < 8;
+function capSeqs(b, side) { const out = [];
+  function dfs(pos, from, path, caps, king, last) { let ext = false; const k = pos >> 3, f = pos & 7;
+    for (const [dk, df] of DIRS) {
+      if (!king && dk === -side) continue;
+      if (last && dk === -last[0] && df === -last[1]) continue;
+      if (!king) { const k2 = k + 2*dk, f2 = f + 2*df; if (!inB(k2, f2)) continue; const m = (k + dk)*8 + f + df, l = k2*8 + f2;
+        if (b[m]*side < 0 && b[l] === 0) { const sv = b[m]; b[m] = 0; b[l] = b[pos]; b[pos] = 0; dfs(l, from, [...path, l], [...caps, m], king, [dk, df]); ext = true; b[pos] = b[l]; b[l] = 0; b[m] = sv; } }
+      else { let kk = k + dk, ff = f + df; while (inB(kk, ff) && b[kk*8 + ff] === 0) { kk += dk; ff += df; }
+        if (!inB(kk, ff) || b[kk*8 + ff]*side >= 0) continue; const m = kk*8 + ff; let lk = kk + dk, lf = ff + df;
+        while (inB(lk, lf) && b[lk*8 + lf] === 0) { const l = lk*8 + lf, sv = b[m]; b[m] = 0; b[l] = b[pos]; b[pos] = 0; dfs(l, from, [...path, l], [...caps, m], king, [dk, df]); ext = true; b[pos] = b[l]; b[l] = 0; b[m] = sv; lk += dk; lf += df; } } }
+    if (!ext && caps.length) out.push({ from, path, caps }); }
+  for (let i = 0; i < 64; i++) if (b[i]*side > 0) dfs(i, i, [], [], Math.abs(b[i]) === 2, null);
+  if (!out.length) return out; const mx = Math.max(...out.map(o => o.caps.length)); return out.filter(o => o.caps.length === mx); }
+function genMoves(b, side) { const c = capSeqs(b, side); if (c.length) return c; const out = [];
+  for (let i = 0; i < 64; i++) { if (b[i]*side <= 0) continue; const k = i >> 3, f = i & 7, king = Math.abs(b[i]) === 2;
+    for (const [dk, df] of DIRS) { if (!king && dk === -side) continue; let kk = k + dk, ff = f + df;
+      while (inB(kk, ff) && b[kk*8 + ff] === 0) { out.push({ from: i, path: [kk*8 + ff], caps: [] }); if (!king) break; kk += dk; ff += df; } } }
+  return out; }
+function applyMove(b, mv, side) { const nb = b.slice(), p = nb[mv.from]; nb[mv.from] = 0; for (const c of mv.caps) nb[c] = 0; const to = mv.path[mv.path.length - 1], k = to >> 3;
+  nb[to] = Math.abs(p) === 1 && ((side === 1 && k === 7) || (side === -1 && k === 0)) ? 2*side : p; return nb; }
+function evalB(b) { let s = 0; for (let i = 0; i < 64; i++) { const v = b[i], k = i >> 3; if (v === 1) s += 1 + 0.06*k; else if (v === 2) s += 3.2; else if (v === -1) s -= 1 + 0.06*(7 - k); else if (v === -2) s -= 3.2; } return s; }
+function negamax(b, side, depth, a, be) { const mv = genMoves(b, side); if (!mv.length) return -1000 - depth; if (depth === 0) return side*evalB(b);
+  let best = -Infinity; for (const m of mv) { const v = -negamax(applyMove(b, m, side), -side, depth - 1, -be, -a); if (v > best) best = v; if (v > a) a = v; if (a >= be) break; } return best; }
+function chooseMove(b, side, depth, noise) { const mv = genMoves(b, side); let best = null, bv = -Infinity;
+  for (const m of mv) { const v = -negamax(applyMove(b, m, side), -side, depth - 1, -Infinity, Infinity) + Math.random()*noise; if (v > bv) { bv = v; best = m; } } return best; }
+
+/* ---------- game state on the real board ---------- */
+const G = { cells: null, turn: 'P', over: null, last: '—' };
+let sqSlot = [], carrying = null, pile = [];
+const FILES = 'abcdefgh';
+const sqName = i => FILES[i & 7] + ((i >> 3) + 1);
+function initGame() {
+  G.cells = [...Array(8)].map(() => Array(8).fill(null)); G.turn = 'P'; G.over = null; G.last = '—'; pile = [];
+  sqSlot = [...Array(8)].map(() => Array(8).fill(null));
+  for (const sl of slots) if (sl.kind === 'sq') { sqSlot[sl.k][sl.f] = sl; if (sl.occ) { sl.occ.side = sl.occ.type === 'robot' ? 'R' : 'P'; G.cells[sl.k][sl.f] = sl.occ; } }
+  for (const pc of pieces) if (pc.type === 'king') pc.side = 'R';
+  scrMsg = 'Move one of your gold pieces.'; drawScreen(); updateFacts(); resetSteps(); }
+function boardArr() { const b = new Int8Array(64); for (let k = 0; k < 8; k++) for (let f = 0; f < 8; f++) { const pc = G.cells[k][f]; if (pc) b[k*8 + f] = (pc.side === 'R' ? 1 : -1)*(isKingT(pc.type) ? 2 : 1); } return b; }
+function countSide(s) { let n = 0; if (G.cells) for (const r of G.cells) for (const pc of r) if (pc && pc.side === s) n++; return n; }
+function updateFacts() { $('fTurn').textContent = G.over ? G.over : G.turn === 'P' ? 'You' : 'Robot'; $('fLeft').textContent = `You ${countSide('P')} · Robot ${countSide('R')}`; $('fLast').textContent = G.last; }
+function moveText(mv, who) { const to = mv.path[mv.path.length - 1]; return `${who} ${sqName(mv.from)}${mv.caps.length ? '×' : '–'}${sqName(to)}${mv.caps.length ? ` (${mv.caps.length} taken)` : ''}`; }
+
+/* ---------- step tracker (Figure 11) ---------- */
+const STEPS = ['The player moves a piece by hand', 'The webcam waits for the hand to leave', 'The Pi reads the board and picks a reply', 'The touchscreen shows the turn and alerts', 'The arm moves its piece with inverse kinematics', 'Captured pieces go to the capture tray', 'On promotion, the arm swaps in a spare king', 'The webcam verifies; the turn passes back'];
+$('steps').innerHTML = STEPS.map((s, i) => `<li><i>${i + 1}</i><span>${s}</span></li>`).join('');
+const stepEls = [...$('steps').children];
+function setStep(i, s) { const el = stepEls[i]; el.className = s; el.querySelector('i').textContent = s === 'done' ? '✓' : s === 'skip' ? '–' : String(i + 1); }
+function resetSteps() { stepEls.forEach((_, i) => setStep(i, '')); }
+
+/* ---------- moving things ---------- */
+async function moveHand(to, ms) { const from = hand.position.clone(); await tween(ms, e => { hand.position.lerpVectors(from, to, e); if (carrying) { carrying.x = hand.position.x; carrying.y = hand.position.y; carrying.z = hand.position.z - 0.012; setPieceMesh(carrying, pieceMatrix(carrying)); } }); }
+function removeFromBoard(pc) { if (pc.slot) pc.slot.occ = null; pc.slot = null; }
+async function handTake(pc, toPos, keepAsPile) {
+  await moveHand(V3(pc.x, pc.y, 0.07), 420); await moveHand(V3(pc.x, pc.y, pc.z + 0.013), 220);
+  removeFromBoard(pc); carrying = pc; await moveHand(V3(pc.x, pc.y, 0.07), 220); }
+async function playerExecute(mv) {
+  setStep(0, 'active'); setStatus('You: moving your piece by hand…'); screenSay('Your move…');
+  const b0 = mv.from, pc = G.cells[b0 >> 3][b0 & 7], capPcs = mv.caps.map(i => G.cells[i >> 3][i & 7]);
+  hand.position.copy(HAND_REST); hand.visible = true;
+  await handTake(pc);
+  for (const l of mv.path) { const sl = sqSlot[l >> 3][l & 7]; await moveHand(V3(sl.x, sl.y, 0.045), 330); }
+  const to = mv.path[mv.path.length - 1], dst = sqSlot[to >> 3][to & 7];
+  await moveHand(V3(dst.x, dst.y, dst.z + 0.013), 200); carrying = null; G.cells[b0 >> 3][b0 & 7] = null; G.cells[to >> 3][to & 7] = pc;
+  if (pc.type === 'player' && (to >> 3) === 0) { pc.type = 'pking'; pc.mesh.geometry = GEO.pking; }
+  restPiece(pc, dst);
+  for (const cp of capPcs) { G.cells[cp.slot.k][cp.slot.f] = null; await handTake(cp);
+    const n = pile.length, px = -0.20 - (n % 4)*0.028, py = 0.19 + Math.floor(n/4)*0.028; await moveHand(V3(px, py, 0.05), 380); await moveHand(V3(px, py, 0.013), 160);
+    carrying = null; cp.x = px; cp.y = py; cp.z = 0; cp.yaw = 0; setPieceMesh(cp, pieceMatrix(cp)); pieces.splice(pieces.indexOf(cp), 1); pile.push(cp); }
+  await moveHand(HAND_REST, 520); hand.visible = false; dirty = true;
+  G.last = moveText(mv, 'You'); updateFacts(); setStep(0, 'done'); }
+async function armMove(pc, slot) {
+  try { await pick(pc); await place(slot); }
+  catch (e) { console.warn(e); if (held === pc) held = null; if (pc.slot) pc.slot.occ = null; restPiece(pc, slot); tintJaws(false); await animateTo({ ...HOME }); setStatus('The arm placed it with a correction, as the camera check would.', 'warn'); } }
+async function robotExecute(mv) {
+  const fromI = mv.from, toI = mv.path[mv.path.length - 1], pc = G.cells[fromI >> 3][fromI & 7], dst = sqSlot[toI >> 3][toI & 7];
+  setStep(4, 'active'); setStatus(`Arm: moving its piece from ${sqName(fromI)} to ${sqName(toI)} with inverse kinematics…`);
+  await armMove(pc, dst); G.cells[fromI >> 3][fromI & 7] = null; G.cells[toI >> 3][toI & 7] = pc; setStep(4, 'done');
+  if (mv.caps.length) { setStep(5, 'active');
+    for (const ci of mv.caps) { const cp = G.cells[ci >> 3][ci & 7]; G.cells[ci >> 3][ci & 7] = null; setStatus(`Arm: lifting your piece from ${sqName(ci)} into the capture tray…`);
+      const tray = slots.find(s => s.kind === 'cap' && !s.occ);
+      if (tray) await armMove(cp, tray); else { removeFromBoard(cp); world.remove(cp.mesh); pieces.splice(pieces.indexOf(cp), 1); } updateFacts(); }
+    setStep(5, 'done'); } else setStep(5, 'skip');
+  if (pc.type === 'robot' && (toI >> 3) === 7) { setStep(6, 'active'); setStatus(`Promotion on ${sqName(toI)}: swapping in a spare king…`);
+    const king = pieces.find(p => p.type === 'king' && p.slot && p.slot.kind === 'king'), cap = slots.find(s => s.kind === 'cap' && !s.occ);
+    if (king && cap) { await armMove(pc, cap); await armMove(king, dst); king.side = 'R'; G.cells[toI >> 3][toI & 7] = king; }
+    else { pc.type = 'king'; pc.mesh.geometry = GEO.king; restPiece(pc, dst); }
+    setStep(6, 'done'); } else setStep(6, 'skip');
+  await animateTo({ ...HOME }); G.last = moveText(mv, 'Robot'); updateFacts(); }
+async function robotTurn() {
+  G.turn = 'R'; updateFacts(); screenSay('Wait while the robot plays.');
+  setStep(1, 'active'); vision.mode = 'hand'; setStatus('Webcam: the hand has left; waiting until the board is still…'); await wait(1000); setStep(1, 'done');
+  setStep(2, 'active'); vision.mode = 'read'; vision.t0 = performance.now(); setStatus('Raspberry Pi: reading the board with OpenCV…'); await wait(900);
+  setStatus('Dama engine: minimax with alpha-beta pruning, 4 moves ahead…'); vision.mode = 'idle'; await nextFrame(); await nextFrame();
+  const mv = chooseMove(boardArr(), 1, 4, 0.08); await wait(300); setStep(2, 'done');
+  if (!mv) { gameOver('You win'); return; }
+  setStep(3, 'active'); screenSay(mv.caps.length ? `Robot captures ${mv.caps.length} piece${mv.caps.length > 1 ? 's' : ''}.` : 'Robot is moving.'); setStatus('Touchscreen: shows the robot’s turn.'); await wait(700); setStep(3, 'done');
+  await robotExecute(mv);
+  setStep(7, 'active'); vision.mode = 'verify'; setStatus('Webcam: checking the board matches the expected position…'); await wait(1000); vision.mode = 'idle'; setStep(7, 'done');
+  G.turn = 'P'; updateFacts();
+  if (!genMoves(boardArr(), -1).length) { gameOver('Robot wins'); return; }
+  screenSay(genMoves(boardArr(), -1)[0].caps.length ? 'You must capture.' : 'Move one of your gold pieces.');
+  setStatus('Your turn. Tap one of your gold pieces, or press Play a turn.', 'ok'); }
+function gameOver(t) { G.over = t; updateFacts(); screenSay('Press New game to play again.'); setStatus(`${t}! Press New game to play again.`, 'ok'); }
+async function playerThenRobot(mv) { resetSteps(); await playerExecute(mv);
+  if (!genMoves(boardArr(), 1).length) { G.turn = 'R'; gameOver('You win'); return; }
+  await robotTurn(); }
+function newGame() { closeCam(); clearMarkers(); hand.visible = false; carrying = null; buildWorld(); initGame(); setStatus('New game. Press Play a turn, or tap one of your gold pieces.', 'ok'); }
+$('play').addEventListener('click', () => run(async () => {
+  if (G.over) newGame(); if (G.turn !== 'P') return;
+  const mv = chooseMove(boardArr(), -1, 2, 0.7); if (!mv) { gameOver('Robot wins'); return; }
+  await playerThenRobot(mv); }));
+$('newgame').addEventListener('click', () => { if (!busy) newGame(); });
+$('kingdemo').addEventListener('click', () => run(async () => {
+  if (G.over) newGame(); resetSteps();
+  const rob = []; for (let k = 7; k >= 0; k--) for (let f = 0; f < 8; f++) { const pc = G.cells[k][f]; if (pc && pc.type === 'robot') rob.push(pc); }
+  const king = pieces.find(p => p.type === 'king' && p.slot && p.slot.kind === 'king'), cap = slots.find(s => s.kind === 'cap' && !s.occ);
+  if (!rob.length || !king || !cap) throw new Error('Needs a robot piece on the board, a spare king and a free capture-tray cell.');
+  const p = rob[0], sq = p.slot; setStep(6, 'active'); setStatus(`King swap on ${sq.name}: the piece goes to the tray, a spare king takes its place.`); await wait(500);
+  await armMove(p, cap); await armMove(king, sq); king.side = 'R'; G.cells[sq.k][sq.f] = king; await animateTo({ ...HOME });
+  setStep(6, 'done'); drawScreen(); setStatus(`Promoted on ${sq.name}: a flat-sided king now stands for the piece.`, 'ok'); }));
+$('speed').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.speed = Number(b.dataset.v); $('speed').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+
+/* ---------- free play: tap a gold piece, then a marked square ---------- */
+let markers = [], selected = null;
+const markGeo = new THREE.RingGeometry(0.008, 0.0115, 32), markMat = new THREE.MeshBasicMaterial({ color: 0xE0A92E, transparent: true, opacity: 0.95, depthWrite: false });
+const selGeo = new THREE.RingGeometry(0.0125, 0.0155, 40);
+function clearMarkers() { for (const m of markers) world.remove(m); markers = []; selected = null; dirty = true; }
+function selectPiece(pc) { clearMarkers(); const i = pc.slot.k*8 + pc.slot.f, all = genMoves(boardArr(), -1), mine = all.filter(m => m.from === i);
+  if (!mine.length) { setStatus(all.length && all[0].caps.length ? 'A capture is mandatory: pick a piece that can capture.' : 'That piece has no legal move. Pick another.', 'warn'); return; }
+  selected = { pc, moves: mine };
+  const ring = new THREE.Mesh(selGeo, markMat); ring.position.set(pc.x, pc.y, ZB + 0.0012); world.add(ring); markers.push(ring);
+  for (const m of mine) { const to = m.path[m.path.length - 1], sl = sqSlot[to >> 3][to & 7]; const mk = new THREE.Mesh(markGeo, markMat); mk.position.set(sl.x, sl.y, ZB + 0.0012); mk.userData.move = m; world.add(mk); markers.push(mk); }
+  setStatus(mine[0].caps.length ? 'Capture! Tap the marked square to jump.' : 'Tap a marked square to move there.', 'ok'); dirty = true; }
+
+/* ---------- pointer: tap to play, hover for info ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function hitAt(ev, objs) { const r = canvas.getBoundingClientRect(); ndc.set(((ev.clientX - r.left)/r.width)*2 - 1, -((ev.clientY - r.top)/r.height)*2 + 1); ray.setFromCamera(ndc, camera); return ray.intersectObjects(objs, false)[0]; }
+const armMeshes = []; Object.values(linkGroups).forEach(g => g.children.forEach(m => armMeshes.push(m)));
+function infoTargets() { return [...hoverables, ...(hand.visible ? handParts : []), ...armMeshes, ...pieces.map(p => p.mesh), ...pile.map(p => p.mesh), ...hitMeshes]; }
+const tip = $('tip'); let tipTimer = 0, lastHover = 0, infoOn = false;
+$('infoBtn').addEventListener('click', () => { infoOn = !infoOn; $('infoBtn').setAttribute('aria-pressed', String(infoOn)); $('infoLbl').textContent = infoOn ? 'Part info: on' : 'Part info: off'; if (!infoOn) tip.hidden = true; });
+$('tipX').addEventListener('click', () => { tip.hidden = true; });
+function showTip(key, ev) { const d = INFO[key]; if (!d) { tip.hidden = true; return; } $('tipName').textContent = d[0]; $('tipSpec').textContent = d[1]; $('tipCost').textContent = d[2]; $('tipCost').hidden = !d[2];
+  const r = stage.getBoundingClientRect(); tip.hidden = false; const x = Math.min(ev.clientX - r.left + 16, r.width - tip.offsetWidth - 10), y = Math.min(ev.clientY - r.top + 16, r.height - tip.offsetHeight - 10);
+  tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px'; }
+let down = null;
+canvas.addEventListener('pointerdown', ev => { down = { x: ev.clientX, y: ev.clientY }; pointerActive = true; });
+addEventListener('pointerup', () => { pointerActive = false; });
+canvas.addEventListener('pointerleave', () => { if (!down) tip.hidden = true; });
+canvas.addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse' || ev.buttons) return; const now = performance.now(); if (now - lastHover < 90) return; lastHover = now;
+  const h = hitAt(ev, infoTargets()); const key = h && (h.object.userData.info || (h.object.userData.piece && 'piece'));
+  if (key && infoOn) showTip(key, ev); else tip.hidden = true;
+  const own = h && h.object.userData.piece && h.object.userData.piece.side === 'P';
+  canvas.style.cursor = key === 'webcam' || (own && !busy && G.turn === 'P') || (h && markers.length) ? 'pointer' : 'grab'; });
+canvas.addEventListener('pointerup', ev => {
+  if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 6) { down = null; return; } down = null; tip.hidden = true;
+  if (markers.length) { const mk = hitAt(ev, markers.filter(m => m.userData.move)); let mv = mk && mk.object.userData.move;
+    if (!mv) { const hs = hitAt(ev, hitMeshes), sl = hs && hs.object.userData.slot; if (sl && sl.kind === 'sq' && selected) mv = selected.moves.find(m => m.path[m.path.length - 1] === sl.k*8 + sl.f); }
+    if (mv) { run(() => playerThenRobot(mv)); return; } }
+  const h = hitAt(ev, infoTargets()); if (!h) { clearMarkers(); tip.hidden = true; return; }
+  const o = h.object, pc = o.userData.piece || (o.userData.slot && o.userData.slot.occ);
+  if (o.userData.info === 'webcam') { openCam(); return; }
+  if (pc && pc.side === 'P' && pc.slot && pc.slot.kind === 'sq' && !busy && !G.over && G.turn === 'P') { tip.hidden = true; selectPiece(pc); return; }
+  const key = o.userData.info || (o.userData.piece && 'piece');
+  if (ev.pointerType !== 'mouse' && key && infoOn) { showTip(key, ev); clearTimeout(tipTimer); tipTimer = setTimeout(() => tip.hidden = true, 3500); } });
+
+/* ---------- camera presets ---------- */
+function view(v) { let pos, tgt; tip.hidden = true;
+  if (v === 'overview') { pos = [0.74, 0.82, 0.8]; tgt = [-0.05, -0.07, 0.24]; }
+  if (v === 'player') { pos = [0.0, 0.62, 0.42]; tgt = [0, -0.06, 0.04]; }
+  if (v === 'top') { pos = [0.0, -0.045, 1.45]; tgt = [0, -0.045, 0]; }
+  if (v === 'arm') { const g = [Gw[3], Gw[7], Math.max(0.06, Gw[11] - 0.05)]; pos = [g[0] + 0.24, g[1] - 0.10, g[2] + 0.14]; tgt = g; }
+  camAnim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: V3(...pos), t1: V3(...tgt), s: performance.now() }; }
+$('views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) view(b.dataset.v); });
+
+/* ---------- go ---------- */
+buildWorld(); buildHardware(); initGame(); setButtons(); queueWarm();
+camera.position.set(1.1, 1.2, 1.0); view('overview'); camAnim.s -= 1000;
+setStatus('Ready. Press Play a turn, or tap one of your gold pieces to play yourself.', 'ok');
+renderer.setAnimationLoop(now => {
+  if (camAnim) { const u = Math.min(1, (performance.now() - camAnim.s)/550), e = u*u*(3 - 2*u);
+    camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e); if (u >= 1) camAnim = null; dirty = true; }
+  controls.update();
+  if (dirty) { renderer.render(scene, camera); dirty = false; }
+  if (camOpen && now - lastCam > 100) { lastCam = now; renderWebcam(); drawCv(now); } });
+window.sim = { screenOf(k, f) { const sl = sqSlot[k][f], v = V3(sl.x, sl.y, sl.z + 0.008).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1)/2*r.width, r.top + (1 - v.y)/2*r.height]; }, screenAt(x, y, z) { const v = V3(x, y, z).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1)/2*r.width, r.top + (1 - v.y)/2*r.height]; }, markers: () => markers.length, G, get busy() { return busy; }, view, openCam, closeCam, boardArr, genMoves, planCache, warmQ };
+
+</script>
+</body>
+</html>
