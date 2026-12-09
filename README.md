@@ -1,8 +1,8 @@
 <div align="center">
 
-# ♟️ AI-Powered Robotic Checkers (Dama) Player
+# ♟️ Dama Without a Partner
 
-**A low-cost robot that plays Dama, the Gulf's game of draughts, against a person, on a real board.**
+**A low-cost, self-contained robotic arm that plays Dama, the Gulf's game of draughts, on a real board.**
 It sees the board with a camera, decides with its own game engine, and moves real pieces with a robotic arm.
 
 [![Live demo](https://img.shields.io/badge/▶_Live_3D_demo-Play_now-E0A92E?style=for-the-badge)](https://salmanfairouz.github.io/dama-robot/)
