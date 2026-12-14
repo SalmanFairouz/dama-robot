@@ -164,7 +164,7 @@ pre.mat .r{color:var(--cyan)} pre.mat .p{color:var(--gold)}
 
     <section>
       <h2>Arm speed</h2>
-      <div class="seg" id="speed"><button type="button" data-v="1" aria-pressed="true">Normal</button><button type="button" data-v="2" aria-pressed="false">Fast</button></div>
+      <div class="seg" id="speed"><button type="button" data-v="1" aria-pressed="false">Normal</button><button type="button" data-v="2" aria-pressed="true">Fast</button></div>
     </section>
 
     <section>
@@ -208,7 +208,7 @@ function rprof(z) { if (z < 0 || z > PR.H) return -1; if (z <= FULL.band) return
 
 
 /* ---------- fixed layout from the report (Section 2.5) ---------- */
-const st = { scale: 0.65, pscale: 0.52, kf: 0.018, ks: 0.10, kr: 0, cf: 0.018, cs: -0.10, cr: 0, edge: 0, dist: 0.08, off: 0, ped: 0.06, mx: 3, my: 2, grip: 'diag', speed: 1 };
+const st = { scale: 0.65, pscale: 0.52, kf: 0.018, ks: 0.10, kr: 0, cf: 0.018, cs: -0.10, cr: 0, edge: 0, dist: 0.08, off: 0, ped: 0.06, mx: 3, my: 2, grip: 'diag', speed: 2 };
 const JN = ['shoulder_pan','shoulder_lift','elbow_flex','wrist_flex','wrist_roll','gripper'];
 const IKJ = JN.slice(0, 5);
 let q = { shoulder_pan: 0, shoulder_lift: -0.5, elbow_flex: 0.5, wrist_flex: 1.0, wrist_roll: 0, gripper: 0.3 };
@@ -524,7 +524,7 @@ function planPath(x, y, zAbove, zGrip, d, c, n = 5) {
 const warmQ = [];
 function queueWarm() { warmQ.length = 0; const c = gripOffset();
   for (const sl of slots) { const zA = zAboveFor(sl.z), zG = sl.z + 0.003 + GRIP_ABOVE_TIP;
-    const types = sl.kind === 'king' ? ['king'] : sl.kind === 'cap' ? ['robot', 'king'] : (sl.k >= 6 ? ['robot', 'king'] : ['robot']);
+    const types = sl.kind === 'king' ? ['king', 'robot'] : sl.kind === 'cap' ? ['robot', 'king'] : (sl.k >= 6 ? ['robot', 'king'] : ['robot']);
     for (const t of types) warmQ.push([sl.x, sl.y, zA, zG, gripDir({ type: t }, sl.yaw), c]); }
   for (const sl of slots) if (sl.kind === 'sq' && sl.k < 6) { const zA = zAboveFor(sl.z), zG = sl.z + 0.003 + GRIP_ABOVE_TIP; warmQ.push([sl.x, sl.y, zA, zG, gripDir({ type: 'king' }, sl.yaw), c]); } }
 let pointerActive = false;
@@ -546,7 +546,7 @@ const INFO = {
   adapter: ['Servo bus adapter', 'One USB cable from the Pi drives all six servos on a shared bus.', 'Included with the arm kit'],
   psu12: ['12 V · 5 A supply', 'Powers the arm’s servos, separate from the Raspberry Pi.', 'Included with the arm kit'],
   psu5: ['5 V · 27 W USB-C supply', 'The official Raspberry Pi power supply.', 'About 5 KWD'],
-  kingTray: ['King tray', 'Spare kings. A Dama king is a piece lying on its side, flattened so it cannot roll.', '3D-printed'],
+  kingTray: ['King tray', 'Spare kings, plus the pieces they replaced. A Dama king is a piece lying on its side, flattened so it cannot roll.', '3D-printed'],
   capTray: ['Capture tray', 'The arm drops every piece it captures here.', '3D-printed'],
   board: ['Dama board · 28 cm', 'A cloth mat made by a tailor, with 3.5 cm squares.', 'About 8 KWD'],
   piece: ['Dama pieces', 'Wooden, 0.52× the real set (about 2 cm wide), copied by a carpenter from a 3D-printed sample.', 'About 20 KWD for 32 pieces and 5 kings'],
@@ -626,7 +626,7 @@ function drawScreen() {
   g.fillStyle = '#9AA6B3'; g.font = '500 16px Barlow, Arial'; g.fillText('Level: Medium', 92, 29);
   const bx = 18, by = 58, s = 35; g.fillStyle = '#e8dcc0'; g.fillRect(bx, by, 8*s, 8*s); g.strokeStyle = '#7d6a45'; g.lineWidth = 1.5;
   for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(bx + i*s, by); g.lineTo(bx + i*s, by + 8*s); g.stroke(); g.beginPath(); g.moveTo(bx, by + i*s); g.lineTo(bx + 8*s, by + i*s); g.stroke(); }
-  if (G.cells) for (let k = 0; k < 8; k++) for (let f = 0; f < 8; f++) { const pc = G.cells[k][f]; if (!pc) continue; const cx = bx + f*s + s/2, cy = by + k*s + s/2;
+  if (G.cells) for (let k = 0; k < 8; k++) for (let f = 0; f < 8; f++) { const pc = G.cells[k][f]; if (!pc) continue; const cx = bx + (7 - f)*s + s/2, cy = by + k*s + s/2;
     g.beginPath(); g.arc(cx, cy, 13, 0, Math.PI*2); g.fillStyle = pc.side === 'R' ? '#1d2430' : '#E0A92E'; g.fill(); g.lineWidth = 3; g.strokeStyle = pc.side === 'R' ? '#E0A92E' : '#1d2430'; g.stroke();
     if (isKingT(pc.type)) { g.fillStyle = pc.side === 'R' ? '#E0A92E' : '#1d2430'; g.font = '700 14px Barlow, Arial'; g.textAlign = 'center'; g.fillText('K', cx, cy + 5); g.textAlign = 'left'; } }
   const yourTurn = G.turn === 'P' && !G.over;
@@ -667,7 +667,7 @@ function drawCv(now) {
   g.fillStyle = '#4ADE80'; for (const [x, y] of [[bx, by], [bx + N, by], [bx, by + N], [bx + N, by + N]]) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI*2); g.fill(); }
   let nR = 0, nP = 0, kR = 0, kP = 0;
   if (G.cells) for (let k = 0; k < 8; k++) for (let f = 0; f < 8; f++) { const pc = G.cells[k][f]; if (!pc || pc === carrying) continue;
-    const cx = bx + f*s + s/2, cy = by + k*s + s/2, R = pc.side === 'R', K = isKingT(pc.type);
+    const cx = bx + (7 - f)*s + s/2, cy = by + k*s + s/2, R = pc.side === 'R', K = isKingT(pc.type);
     R ? (nR++, K && kR++) : (nP++, K && kP++);
     g.beginPath(); g.arc(cx, cy, 15, 0, Math.PI*2); g.fillStyle = R ? '#1d2430' : '#E0A92E'; g.fill();
     const col = R ? '#38BDF8' : '#4ADE80'; g.strokeStyle = col; g.lineWidth = 2; g.strokeRect(cx - 21, cy - 21, 42, 42);
@@ -684,7 +684,7 @@ function drawCv(now) {
   g.fillStyle = '#9AA6B3'; g.font = '500 13px Barlow, Arial'; ['Corners found: 4/4', handIn ? 'Hand: yes' : 'Hand: no', `Turn: ${G.over ? 'game over' : G.turn === 'P' ? 'player' : 'robot'}`].forEach((t, i) => g.fillText(t, x0, 240 + i*22));
   $('mat').innerHTML = matrixHTML(); }
 function banner(g, x, y, w, t, col) { g.fillStyle = 'rgba(11,15,20,.82)'; g.fillRect(x + 8, y, w - 16, 30); g.fillStyle = col; g.font = '600 15px Barlow, Arial'; g.textAlign = 'center'; g.fillText(t, x + w/2, y + 20); g.textAlign = 'left'; }
-function matrixHTML() { if (!G.cells) return ''; const rows = []; for (let k = 0; k < 8; k++) { const r = []; for (let f = 0; f < 8; f++) { const pc = G.cells[k][f];
+function matrixHTML() { if (!G.cells) return ''; const rows = []; for (let k = 0; k < 8; k++) { const r = []; for (let f = 7; f >= 0; f--) { const pc = G.cells[k][f];
   if (!pc || pc === carrying) r.push(' 0'); else { const v = (pc.side === 'R' ? 1 : -1)*(isKingT(pc.type) ? 2 : 1); r.push(`<span class="${v > 0 ? 'r' : 'p'}">${v > 0 ? ' ' + v : v}</span>`); } } rows.push(r.join(' ')); } return rows.join('\n'); }
 function openCam() { camOpen = true; $('cam').hidden = false; renderWebcam(); drawCv(performance.now()); $('camClose').focus(); }
 function closeCam() { camOpen = false; $('cam').hidden = true; }
@@ -778,7 +778,7 @@ async function robotExecute(mv) {
       if (tray) await armMove(cp, tray); else { removeFromBoard(cp); world.remove(cp.mesh); pieces.splice(pieces.indexOf(cp), 1); } updateFacts(); }
     setStep(5, 'done'); } else setStep(5, 'skip');
   if (pc.type === 'robot' && (toI >> 3) === 7) { setStep(6, 'active'); setStatus(`Promotion on ${sqName(toI)}: swapping in a spare king…`);
-    const king = pieces.find(p => p.type === 'king' && p.slot && p.slot.kind === 'king'), cap = slots.find(s => s.kind === 'cap' && !s.occ);
+    const king = pieces.find(p => p.type === 'king' && p.slot && p.slot.kind === 'king'), cap = slots.find(s => s.kind === 'king' && !s.occ);
     if (king && cap) { await armMove(pc, cap); await armMove(king, dst); king.side = 'R'; G.cells[toI >> 3][toI & 7] = king; }
     else { pc.type = 'king'; pc.mesh.geometry = GEO.king; restPiece(pc, dst); }
     setStep(6, 'done'); } else setStep(6, 'skip');
@@ -811,9 +811,9 @@ $('newgame').addEventListener('click', () => { if (!busy) newGame(); });
 $('kingdemo').addEventListener('click', () => run(async () => {
   if (G.over) newGame(); resetSteps();
   const rob = []; for (let k = 7; k >= 0; k--) for (let f = 0; f < 8; f++) { const pc = G.cells[k][f]; if (pc && pc.type === 'robot') rob.push(pc); }
-  const king = pieces.find(p => p.type === 'king' && p.slot && p.slot.kind === 'king'), cap = slots.find(s => s.kind === 'cap' && !s.occ);
-  if (!rob.length || !king || !cap) throw new Error('Needs a robot piece on the board, a spare king and a free capture-tray cell.');
-  const p = rob[0], sq = p.slot; setStep(6, 'active'); setStatus(`King swap on ${sq.name}: the piece goes to the tray, a spare king takes its place.`); await wait(500);
+  const king = pieces.find(p => p.type === 'king' && p.slot && p.slot.kind === 'king'), cap = slots.find(s => s.kind === 'king' && !s.occ);
+  if (!rob.length || !king || !cap) throw new Error('Needs a robot piece on the board, a spare king and a free king-tray cell.');
+  const p = rob[0], sq = p.slot; setStep(6, 'active'); setStatus(`King swap on ${sq.name}: the piece goes to the king tray, a spare king takes its place.`); await wait(500);
   await armMove(p, cap); await armMove(king, sq); king.side = 'R'; G.cells[sq.k][sq.f] = king; await animateTo({ ...HOME });
   setStep(6, 'done'); drawScreen(); setStatus(`Promoted on ${sq.name}: a flat-sided king now stands for the piece.`, 'ok'); }));
 $('speed').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.speed = Number(b.dataset.v); $('speed').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
@@ -844,7 +844,7 @@ function showTip(key, ev) { const d = INFO[key]; if (!d) { tip.hidden = true; re
 let down = null;
 canvas.addEventListener('pointerdown', ev => { down = { x: ev.clientX, y: ev.clientY }; pointerActive = true; });
 addEventListener('pointerup', () => { pointerActive = false; });
-canvas.addEventListener('pointerleave', () => { if (!down) tip.hidden = true; });
+canvas.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !down) tip.hidden = true; });
 canvas.addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse' || ev.buttons) return; const now = performance.now(); if (now - lastHover < 90) return; lastHover = now;
   const h = hitAt(ev, infoTargets()); const key = h && (h.object.userData.info || (h.object.userData.piece && 'piece'));
   if (key && infoOn) showTip(key, ev); else tip.hidden = true;
@@ -860,7 +860,7 @@ canvas.addEventListener('pointerup', ev => {
   if (o.userData.info === 'webcam') { openCam(); return; }
   if (pc && pc.side === 'P' && pc.slot && pc.slot.kind === 'sq' && !busy && !G.over && G.turn === 'P') { tip.hidden = true; selectPiece(pc); return; }
   const key = o.userData.info || (o.userData.piece && 'piece');
-  if (ev.pointerType !== 'mouse' && key && infoOn) { showTip(key, ev); clearTimeout(tipTimer); tipTimer = setTimeout(() => tip.hidden = true, 3500); } });
+  if (ev.pointerType !== 'mouse' && key && infoOn) { showTip(key, ev); clearTimeout(tipTimer); tipTimer = setTimeout(() => tip.hidden = true, 6000); } });
 
 /* ---------- camera presets ---------- */
 function view(v) { let pos, tgt; tip.hidden = true;
